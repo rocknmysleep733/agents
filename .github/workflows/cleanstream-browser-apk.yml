@@ -1,6 +1,12 @@
 name: Build CleanStream Browser APK
 
 on:
+  push:
+    branches:
+      - build/cleanstream-browser-apk
+    paths:
+      - '.github/workflows/cleanstream-browser-apk.yml'
+      - 'cleanstream-browser/**'
   workflow_dispatch:
 
 permissions:
