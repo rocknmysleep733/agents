@@ -2,8 +2,13 @@
   "use strict";
 
   const CLEANSTREAM_WATCH = "https://stream-clean.base44.app/watch/";
+  const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+  const HANDOFF_TTL_MS = 10 * 60 * 1000;
+  let captureStartedFor = null;
+  let handingOff = false;
+  let lastSelection = { id: null, at: 0 };
 
-  const mute = (root = document) => {
+  function mute(root = document) {
     try {
       root.querySelectorAll?.("video,audio").forEach(media => {
         try {
@@ -14,108 +19,167 @@
         } catch (_) {}
       });
     } catch (_) {}
-  };
+  }
 
-  const showNotice = message => {
-    let notice = document.getElementById("cleanstream-handoff-notice");
-    if (!notice) {
-      notice = document.createElement("div");
-      notice.id = "cleanstream-handoff-notice";
-      Object.assign(notice.style, {
-        position: "fixed",
-        zIndex: "2147483647",
-        top: "env(safe-area-inset-top, 8px)",
-        left: "12px",
-        right: "12px",
-        padding: "14px 16px",
-        borderRadius: "12px",
-        background: "#191919",
-        color: "#fff",
-        border: "1px solid #e23b3b",
-        boxShadow: "0 8px 30px rgba(0,0,0,.5)",
-        font: "14px/1.4 sans-serif",
-        textAlign: "left"
+  function notice(message) {
+    let node = document.getElementById("cleanstream-handoff-notice");
+    if (!node && document.documentElement) {
+      node = document.createElement("div");
+      node.id = "cleanstream-handoff-notice";
+      Object.assign(node.style, {
+        position: "fixed", zIndex: "2147483647", top: "env(safe-area-inset-top, 8px)",
+        left: "12px", right: "12px", padding: "14px 16px", borderRadius: "12px",
+        background: "#191919", color: "#fff", border: "1px solid #e23b3b",
+        boxShadow: "0 8px 30px rgba(0,0,0,.5)", font: "14px/1.4 sans-serif"
       });
-      document.documentElement.appendChild(notice);
+      document.documentElement.appendChild(node);
     }
-    notice.textContent = message;
-    notice.style.display = "block";
-  };
+    if (node) { node.textContent = message; node.style.display = "block"; }
+  }
 
-  const getElement = event => {
+  function videoIdFromUrl(value) {
+    try {
+      const url = new URL(value, location.href);
+      let id = url.searchParams.get("v");
+      if (!id) id = (url.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/) || [])[1];
+      return VIDEO_ID.test(id || "") ? id : null;
+    } catch (_) { return null; }
+  }
+
+  function getElement(event) {
     const path = typeof event.composedPath === "function" ? event.composedPath() : [];
-    for (const item of path) {
-      if (item instanceof Element) return item;
-    }
+    for (const item of path) if (item instanceof Element) return item;
     return event.target instanceof Element ? event.target : event.target?.parentElement || null;
-  };
+  }
 
-  const videoIdFromUrl = url => {
-    if (!url) return null;
-    let id = null;
-    if (url.hostname === "youtu.be") {
-      id = url.pathname.split("/").filter(Boolean)[0];
-    } else if (url.pathname === "/watch") {
-      id = url.searchParams.get("v");
-    } else if (/^\/(shorts|live|embed)\//.test(url.pathname)) {
-      id = url.pathname.split("/")[2];
-    }
-    return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
-  };
-
-  const getVideoId = element => {
+  function getVideoId(element) {
     let current = element;
     for (let depth = 0; current && depth < 12; depth++, current = current.parentElement) {
-      const candidates = [];
-      if (current.matches?.("a[href]")) candidates.push(current);
-      current.querySelectorAll?.("a[href]").forEach(link => candidates.push(link));
-      for (const link of candidates) {
-        try {
-          const url = new URL(link.href, location.href);
-          if (
-            url.hostname === "youtube.com" ||
-            url.hostname.endsWith(".youtube.com") ||
-            url.hostname === "youtu.be"
-          ) {
-            const id = videoIdFromUrl(url);
-            if (id) return id;
-          }
-        } catch (_) {}
+      const links = [];
+      if (current.matches?.("a[href]")) links.push(current);
+      current.querySelectorAll?.("a[href]").forEach(link => links.push(link));
+      for (const link of links) {
+        const id = videoIdFromUrl(link.href);
+        if (id) return id;
       }
-
-      const dataId = current.getAttribute?.("data-video-id") ||
-        current.getAttribute?.("data-videoid");
-      if (dataId && /^[a-zA-Z0-9_-]{11}$/.test(dataId)) return dataId;
+      const dataId = current.getAttribute?.("data-video-id") || current.getAttribute?.("data-videoid");
+      if (VIDEO_ID.test(dataId || "")) return dataId;
     }
     return null;
-  };
+  }
 
-  let handingOff = false;
-  const handoff = event => {
+  function injectPageObserver() {
+    if (!document.documentElement) { requestAnimationFrame(injectPageObserver); return; }
+    if (document.getElementById("cleanstream-page-caption-observer")) return;
+    const script = document.createElement("script");
+    script.id = "cleanstream-page-caption-observer";
+    script.src = browser.runtime.getURL("page-captions.js");
+    script.async = false;
+    (document.head || document.documentElement).appendChild(script);
+    script.addEventListener("error", () => notice("Caption capture could not start. Playback remains blocked."));
+  }
+
+  function requestBrowserCaptions(videoId, timeout = 30000) {
+    const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(value => value.toString(16).padStart(2, "0")).join("");
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        window.removeEventListener("message", onMessage);
+        clearTimeout(timer);
+        resolve(value);
+      };
+      const onMessage = event => {
+        if (event.source !== window || event.origin !== location.origin) return;
+        const data = event.data;
+        if (!data || data.type !== "cleanstream-caption-response" || data.requestId !== requestId) return;
+        const result = data.payload;
+        if (!result?.ok || result.videoId !== videoId || !Array.isArray(result.cues) || !result.cues.length) {
+          finish({ captions: null, error: String(result?.reason || "invalid-caption-response") });
+          return;
+        }
+        finish({
+          captions: {
+            videoId,
+            cues: result.cues.slice(0, 6000),
+            language: String(result.language || "en").slice(0, 16),
+            autoGenerated: Boolean(result.autoGenerated),
+            provider: "youtube-browser"
+          },
+          error: null
+        });
+      };
+      const timer = setTimeout(() => finish({ captions: null, error: "caption-capture-timeout" }), timeout);
+      window.addEventListener("message", onMessage);
+      window.postMessage({ type: "cleanstream-caption-request", requestId, videoId }, location.origin);
+    });
+  }
+
+  async function saveAndHandoff(videoId, result) {
     if (handingOff) return;
-    const videoId = getVideoId(getElement(event));
-    if (!videoId) return;
+    handingOff = true;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const handoffId = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    const record = {
+      handoffId,
+      videoId,
+      issuedAt: Date.now(),
+      expiresAt: Date.now() + HANDOFF_TTL_MS,
+      captions: result.captions || null,
+      captionError: result.error || null
+    };
+    try {
+      await browser.storage.local.set({ ["cleanstream_handoff_" + handoffId]: record });
+    } catch (error) {
+      record.captions = null;
+      record.captionError = "native-caption-storage-unavailable";
+      notice("Captions could not be saved. CleanStream will ask before unfiltered playback.");
+    }
+    notice(record.captions ? "Captions captured. Opening CleanStream…" : "No captions captured. Opening CleanStream safely…");
+    const target = CLEANSTREAM_WATCH + encodeURIComponent(videoId) +
+      "?from=poc&h=" + encodeURIComponent(handoffId);
+    try { location.replace(target); }
+    catch (_) {
+      handingOff = false;
+      notice("CleanStream could not open this video. YouTube playback remains blocked.");
+    }
+  }
 
+  async function captureCurrentVideo(videoId) {
+    if (!VIDEO_ID.test(videoId || "") || captureStartedFor === videoId) return;
+    captureStartedFor = videoId;
+    mute();
+    notice("Preparing captions. YouTube playback is paused…");
+    const result = await requestBrowserCaptions(videoId);
+    await saveAndHandoff(videoId, result);
+  }
+
+  function inspectNavigation() {
+    if (handingOff) return;
+    const id = videoIdFromUrl(location.href);
+    if (!id) return;
+    const isWatch = location.pathname === "/watch" || /^\/(shorts|live)\//.test(location.pathname);
+    if (isWatch) captureCurrentVideo(id);
+  }
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const id = getVideoId(getElement(event));
+    if (!id) return;
+    const now = Date.now();
+    if (lastSelection.id === id && now - lastSelection.at < 1800) return;
+    lastSelection = { id, at: now };
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation?.();
-    handingOff = true;
-
-    // Keep the YouTube source silent while navigation leaves the page.
+    captureStartedFor = null;
+    handingOff = false;
     mute();
-    showNotice("Opening this video in CleanStream…");
-
-    const destination = CLEANSTREAM_WATCH + encodeURIComponent(videoId);
-    try {
-      location.assign(destination);
-    } catch (_) {
-      handingOff = false;
-      showNotice("CleanStream could not open this video. YouTube playback remains blocked.");
-    }
-  };
-
-  // Capture the click before YouTube's own SPA navigation handler.
-  document.addEventListener("click", handoff, true);
+    notice("Opening the selected video safely…");
+    location.assign("https://m.youtube.com/watch?v=" + encodeURIComponent(id) + "&cleanstream_capture=1");
+  }, true);
 
   const stopMedia = event => {
     if (event.target instanceof HTMLMediaElement) {
@@ -131,10 +195,16 @@
   document.addEventListener("play", stopMedia, true);
   document.addEventListener("playing", stopMedia, true);
   document.addEventListener("loadeddata", () => mute(), true);
-
   new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
     if (node.nodeType === Node.ELEMENT_NODE) mute(node);
   }))).observe(document, { childList: true, subtree: true });
 
+  injectPageObserver();
   mute();
+  window.addEventListener("yt-navigate-finish", inspectNavigation);
+  window.addEventListener("popstate", inspectNavigation);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inspectNavigation, { once: true });
+  else inspectNavigation();
+  const routePoll = setInterval(inspectNavigation, 500);
+  setTimeout(() => clearInterval(routePoll), 120000);
 })();
