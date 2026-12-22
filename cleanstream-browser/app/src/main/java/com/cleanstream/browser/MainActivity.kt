@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -53,6 +54,14 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(38)
         }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.streamclean_logo)
+            contentDescription = "StreamClean"
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        }
+        brandRow.addView(logo, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+            marginEnd = dp(8)
+        })
         val brand = TextView(this).apply {
             text = "StreamClean"
             textSize = 16f
