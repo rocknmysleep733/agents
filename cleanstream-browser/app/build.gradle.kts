@@ -10,8 +10,8 @@ android {
         applicationId = "com.cleanstream.browser.captions"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.3.0-captions"
+        versionCode = 2
+        versionName = "0.4.0-streamclean"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
