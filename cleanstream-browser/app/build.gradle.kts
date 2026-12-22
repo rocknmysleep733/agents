@@ -7,11 +7,11 @@ android {
     namespace = "com.cleanstream.browser"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.cleanstream.browser.handoff"
+        applicationId = "com.cleanstream.browser.captions"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-handoff"
+        versionCode = 1
+        versionName = "0.3.0-captions"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
