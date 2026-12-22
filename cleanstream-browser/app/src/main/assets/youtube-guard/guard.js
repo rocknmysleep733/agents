@@ -6,6 +6,8 @@
   const HANDOFF_TTL_MS = 10 * 60 * 1000;
   let captureStartedFor = null;
   let handingOff = false;
+  let observerReadyResolve;
+  const observerReady = new Promise(resolve => { observerReadyResolve = resolve; });
   let lastSelection = { id: null, at: 0 };
 
   function mute(root = document) {
@@ -70,13 +72,17 @@
 
   function injectPageObserver() {
     if (!document.documentElement) { requestAnimationFrame(injectPageObserver); return; }
-    if (document.getElementById("cleanstream-page-caption-observer")) return;
+    if (document.getElementById("cleanstream-page-caption-observer")) { observerReadyResolve(true); return; }
     const script = document.createElement("script");
     script.id = "cleanstream-page-caption-observer";
     script.src = browser.runtime.getURL("page-captions.js");
     script.async = false;
+    script.addEventListener("load", () => observerReadyResolve(true), { once: true });
+    script.addEventListener("error", () => {
+      observerReadyResolve(false);
+      notice("Caption capture could not start. Playback remains blocked.");
+    }, { once: true });
     (document.head || document.documentElement).appendChild(script);
-    script.addEventListener("error", () => notice("Caption capture could not start. Playback remains blocked."));
   }
 
   function requestBrowserCaptions(videoId, timeout = 30000) {
@@ -152,7 +158,13 @@
     captureStartedFor = videoId;
     mute();
     notice("Preparing captions. YouTube playback is paused…");
-    const result = await requestBrowserCaptions(videoId);
+    const loaded = await Promise.race([
+      observerReady,
+      new Promise(resolve => setTimeout(() => resolve(false), 6000))
+    ]);
+    const result = loaded
+      ? await requestBrowserCaptions(videoId)
+      : { captions: null, error: "caption-observer-not-ready" };
     await saveAndHandoff(videoId, result);
   }
 
