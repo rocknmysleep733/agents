@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - build/cleanstream-browser-apk
+      - build/streamclean-shorts-fullscreen
     paths:
       - 'cleanstream-browser/**'
       - '.github/workflows/cleanstream-browser-build.yml'
