@@ -48,24 +48,29 @@
     } catch (_) { return null; }
   }
 
-  function getElement(event) {
+  function getVideoLink(event) {
     const path = typeof event.composedPath === "function" ? event.composedPath() : [];
-    for (const item of path) if (item instanceof Element) return item;
-    return event.target instanceof Element ? event.target : event.target?.parentElement || null;
-  }
+    const elements = path.filter(item => item instanceof Element);
+    if (!elements.length && event.target instanceof Element) elements.push(event.target);
 
-  function getVideoId(element) {
-    let current = element;
-    for (let depth = 0; current && depth < 12; depth++, current = current.parentElement) {
-      // Only inspect links on the actual event path. Searching every
-      // descendant of an ancestor can mistake an unrelated YouTube search
-      // control for a nearby video card and hijack the search tap.
-      if (current.matches?.("a[href]")) {
-        const id = videoIdFromUrl(current.href);
-        if (id) return id;
+    // Native YouTube controls, search, menus, forms, and buttons must remain
+    // owned by YouTube even when nested inside a card or navigation element.
+    if (elements.some(element => element.matches(
+      "button,input,textarea,select,form,[role='button'],[contenteditable='true']"
+    ))) return null;
+
+    for (const element of elements) {
+      if (element.matches?.("a[href]")) {
+        let url;
+        try { url = new URL(element.href, location.href); } catch (_) { continue; }
+        if (!/(^|\\.)youtube\\.com$/.test(url.hostname) && url.hostname !== "youtu.be") continue;
+        const isVideoRoute =
+          url.pathname === "/watch" ||
+          /^\\/(shorts|live)\\/[A-Za-z0-9_-]{11}\\/?$/.test(url.pathname);
+        if (!isVideoRoute) continue;
+        const id = videoIdFromUrl(url.href);
+        if (id) return { id, anchor: element };
       }
-      const dataId = current.getAttribute?.("data-video-id") || current.getAttribute?.("data-videoid");
-      if (VIDEO_ID.test(dataId || "")) return dataId;
     }
     return null;
   }
@@ -178,8 +183,9 @@
 
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const id = getVideoId(getElement(event));
-    if (!id) return;
+    const selected = getVideoLink(event);
+    if (!selected) return;
+    const { id } = selected;
     const now = Date.now();
     if (lastSelection.id === id && now - lastSelection.at < 1800) return;
     lastSelection = { id, at: now };
