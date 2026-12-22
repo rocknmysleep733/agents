@@ -1,0 +1,1 @@
+Isolated CleanStream Browser Android proof-of-concept build. This folder is independent of the CleanStream Base44 application.
