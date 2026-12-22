@@ -1,0 +1,176 @@
+package com.cleanstream.browser
+
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebExtension
+
+class MainActivity : ComponentActivity() {
+    private lateinit var runtime: GeckoRuntime
+    private lateinit var session: GeckoSession
+    private lateinit var title: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var back: Button
+    private var canBack = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(15, 15, 15))
+        }
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(10, 4, 10, 4)
+            setBackgroundColor(Color.rgb(25, 25, 25))
+        }
+        val brand = TextView(this).apply {
+            text = "CLEANSTREAM"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setPadding(8, 12, 8, 12)
+        }
+        back = button("‹") { if (canBack) session.goBack() }
+        val forward = button("›") { session.goForward() }
+        val reload = button("↻") { session.reload() }
+        val home = button("⌂") { session.loadUri(HOME) }
+        bar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(back); bar.addView(forward); bar.addView(reload); bar.addView(home)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }
+        title = TextView(this).apply {
+            text = "Starting YouTube…"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            setPadding(10, 5, 10, 5)
+            maxLines = 1
+        }
+        val view = GeckoView(this)
+        val warning = TextView(this).apply {
+            text = "BROWSER TEST ONLY • VIDEO PLAYBACK DISABLED"
+            gravity = Gravity.CENTER
+            textSize = 10f
+            setTextColor(Color.rgb(255, 190, 80))
+            setPadding(6, 10, 6, 10)
+            setBackgroundColor(Color.rgb(30, 25, 15))
+        }
+        root.addView(bar)
+        root.addView(progress, LinearLayout.LayoutParams(-1, 3))
+        root.addView(title)
+        root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(warning)
+        setContentView(root)
+
+        runtime = GeckoRuntime.create(this)
+        session = GeckoSession()
+        session.open(runtime)
+        session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val host = Uri.parse(request.uri).host?.lowercase().orEmpty()
+                val allowed = DOMAINS.any { host == it || host.endsWith(".$it") }
+                return GeckoResult.fromValue(if (allowed) AllowOrDeny.ALLOW else AllowOrDeny.DENY)
+            }
+            override fun onCanGoBack(session: GeckoSession, value: Boolean) {
+                canBack = value
+                runOnUiThread { back.isEnabled = value }
+            }
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                runOnUiThread { title.text = (url ?: "YouTube").substringBefore('?').take(100) }
+            }
+        }
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStart(session: GeckoSession, url: String) {
+                runOnUiThread { progress.visibility = View.VISIBLE }
+            }
+            override fun onPageStop(session: GeckoSession, success: Boolean) {
+                runOnUiThread { progress.visibility = View.GONE }
+            }
+            override fun onProgressChange(session: GeckoSession, value: Int) {
+                runOnUiThread { progress.progress = value }
+            }
+        }
+        view.setSession(session)
+        runtime.webExtensionController.ensureBuiltIn(
+            "resource://android/assets/youtube-guard/",
+            "youtube-guard@cleanstream.local"
+        ).accept(
+            { extension: WebExtension ->
+                android.util.Log.i("CleanStreamBrowser", "Guard installed: ${extension.id}")
+                runOnUiThread {
+                    title.text = "Experimental guard installed. Testing YouTube…"
+                    session.loadUri(HOME)
+                }
+            },
+            { error: Throwable ->
+                android.util.Log.e("CleanStreamBrowser", "Guard install failed", error)
+                runOnUiThread {
+                    title.text = "WARNING: guard failed. Do not play videos."
+                    session.loadUri(HOME)
+                }
+            }
+        )
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (canBack) session.goBack() else finish()
+            }
+        })
+    }
+
+    private fun button(label: String, action: () -> Unit) =
+        Button(this).apply {
+            text = label
+            textSize = 20f
+            isAllCaps = false
+            minWidth = 42
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { action() }
+        }
+
+    override fun onResume() {
+        super.onResume()
+        if (::session.isInitialized) session.setActive(true)
+    }
+    override fun onPause() {
+        if (::session.isInitialized) session.setActive(false)
+        super.onPause()
+    }
+    override fun onDestroy() {
+        if (::session.isInitialized) session.close()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val HOME = "https://m.youtube.com/"
+        private val DOMAINS = setOf(
+            "youtube.com", "youtu.be", "youtube-nocookie.com", "ytimg.com",
+            "ggpht.com", "google.com", "gstatic.com", "googleusercontent.com",
+            "googleapis.com", "googlevideo.com"
+        )
+    }
+}
