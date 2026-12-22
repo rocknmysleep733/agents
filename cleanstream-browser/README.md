@@ -1,21 +1,17 @@
-# CleanStream Browser APK proof of concept
+# CleanStream Native Browser Caption Test
 
-This is a separate native Android project. It does not modify the CleanStream Base44 app's authentication or backend. The handoff test uses package ID `com.cleanstream.browser.handoff` and is installed alongside the earlier `CleanStream Browser` proof of concept, so the earlier app and its sign-in data remain untouched.
+This is an isolated Android test build using GeckoView. It does not modify the CleanStream Base44 backend or authentication. Package ID: `com.cleanstream.browser.captions`, so it installs beside the earlier test apps.
 
-It embeds Mozilla GeckoView and opens the real YouTube mobile website. Google/YouTube sign-in has been confirmed working on the test device.
+## Caption handoff
 
-## Video handoff
+When a video is selected, the native browser opens the real YouTube watch page while its page-level media guard pauses and mutes media. A page-context observer reuses the caption-capture logic already tested in the CleanStream browser prototype. It reads YouTube's own player response and caption track using the signed-in browser session.
 
-The browser guard intercepts detected YouTube video, Shorts, and live-video link taps and navigates to the existing CleanStream watch route at `https://stream-clean.base44.app/watch/{videoId}`. The existing Base44 watch page and CleanPlayer handle caption retrieval, the user's blocklist, timed muting, watch history, and playlists.
+The native extension stores a short-lived, video-bound caption payload locally and then opens the existing Base44 `/watch/{videoId}` route with a one-time-format handoff ID. The existing watch page reads the payload through its existing browser-caption message contract. Caption text is not placed in the URL and no Base44 backend/auth changes are required.
 
-The CleanPlayer now attempts to mute the YouTube player immediately when it becomes ready. If it cannot establish the muted state, it does not mark the player ready. If captions are unavailable, the existing watch page requires per-video consent before mounting the unfiltered player.
+If captions cannot be captured or transferred, the watch page remains blocked until the user explicitly accepts unfiltered playback for that video.
 
-## Safety and limitations
+## Important limits
 
-This is still an experimental proof of concept, not a production guarantee of zero unfiltered audio. The browser guard is best-effort and the new handoff has not yet been validated on the physical device. YouTube can change its mobile page structure, and some cards or playback paths may not be detected. Verify each test manually. If the handoff fails, do not assume the video is filtered.
+This is an experimental test build. The YouTube source-page mute/pause guard is best-effort and is not a system-level media block. Do not treat it as a production guarantee of zero unfiltered audio. The native bridge reports protection as UNVERIFIED rather than claiming that source audio is cryptographically or browser-level blocked. YouTube may change its page structure, and some videos may not expose a usable caption track to the signed-in session.
 
-The guard is installed only in the top-level YouTube browsing page, not in the embedded YouTube player iframe used by CleanPlayer. This is intentional: the guard must not block the CleanStream player itself.
-
-## Build
-
-GitHub Actions builds a debug APK using Gradle 8.13, JDK 17, and Android SDK 36. The APK is uploaded as the workflow artifact named `CleanStream-Browser-debug-APK`.
+The first launch of this new package has separate browser data. Sign in to YouTube again in this test app.
