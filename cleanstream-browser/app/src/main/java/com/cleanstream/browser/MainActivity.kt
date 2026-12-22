@@ -122,6 +122,27 @@ class MainActivity : ComponentActivity() {
         runtime = GeckoRuntime.create(this)
         session = GeckoSession()
         session.open(runtime)
+        // YouTube's iframe autoplay request is handled by GeckoView, not by
+        // playerVars alone. Grant autoplay only for the allowlisted browser
+        // session domains. CleanPlayer still verifies mute before playVideo().
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                perm: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int>? {
+                val host = Uri.parse(perm.uri).host?.lowercase().orEmpty()
+                val allowedHost = DOMAINS.any { host == it || host.endsWith(".$it") }
+                val autoplayPermission =
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE ||
+                    perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE
+                val value = if (allowedHost && autoplayPermission) {
+                    GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+                } else {
+                    GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+                }
+                return GeckoResult.fromValue(value)
+            }
+        }
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLoadRequest(
                 session: GeckoSession,
