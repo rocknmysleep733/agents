@@ -51,15 +51,20 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(38)
         }
+        val topBack = button("‹  Back") { goBackOrHome() }.apply {
+            contentDescription = "Go back to the previous page"
+            minimumWidth = dp(76)
+        }
         val brand = TextView(this).apply {
             text = "StreamClean"
             textSize = 16f
             maxLines = 1
             includeFontPadding = false
             setTextColor(Color.WHITE)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(8), dp(4), dp(4), dp(4))
         }
         val settings = button("Settings") { session.loadUri(SETTINGS) }
+        brandRow.addView(topBack)
         brandRow.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         brandRow.addView(settings)
 
@@ -68,7 +73,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             minimumHeight = dp(44)
         }
-        back = button("‹  Back") { if (canBack) session.goBack() }
+        back = button("‹  Back") { goBackOrHome() }
         val forward = button("Forward  ›") { session.goForward() }
         val reload = button("↻  Reload") { session.reload() }
         val home = button("⌂  YouTube") { session.loadUri(HOME) }
@@ -111,7 +116,10 @@ class MainActivity : ComponentActivity() {
             }
             override fun onCanGoBack(session: GeckoSession, value: Boolean) {
                 canBack = value
-                runOnUiThread { back.isEnabled = value }
+                runOnUiThread {
+                    back.isEnabled = value
+                    topBack.isEnabled = value
+                }
             }
             override fun onLocationChange(
                 session: GeckoSession,
@@ -167,6 +175,10 @@ class MainActivity : ComponentActivity() {
                 if (canBack) session.goBack() else finish()
             }
         })
+    }
+
+    private fun goBackOrHome() {
+        if (canBack) session.goBack() else session.loadUri(HOME)
     }
 
     private fun dp(value: Int): Int =
