@@ -4,6 +4,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:label="StreamClean"
+        android:icon="@drawable/streamclean_logo"
+        android:roundIcon="@drawable/streamclean_logo"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
         <activity
