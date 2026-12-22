@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(25, 25, 25))
         }
         val brand = TextView(this).apply {
-            text = "CLEANSTREAM"
+            text = "STREAMCLEAN"
             textSize = 15f
             setTextColor(Color.WHITE)
             setPadding(8, 12, 8, 12)
@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         }
         val view = GeckoView(this)
         val warning = TextView(this).apply {
-            text = "YOUTUBE BROWSING • CLEANSTREAM PLAYER HANDOFF TEST"
+            text = "YOUTUBE BROWSING • STREAMCLEAN PLAYER HANDOFF TEST"
             gravity = Gravity.CENTER
             textSize = 10f
             setTextColor(Color.rgb(255, 190, 80))
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                         session.loadUri(HOME)
                     }
                 } else {
-                    android.util.Log.i("CleanStreamBrowser", "Guard installed: ${extension.id}")
+                    android.util.Log.i("StreamCleanBrowser", "Guard installed: ${extension.id}")
                     runOnUiThread {
                         title.text = "Experimental guard installed. Testing YouTube…"
                         session.loadUri(HOME)
