@@ -27,5 +27,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-ktx:1.13.1")
-    implementation("org.mozilla.geckoview:geckoview-stable:162.0.20261214154921")
+    implementation("org.mozilla.geckoview:geckoview:162.0.20261214154921")
 }
