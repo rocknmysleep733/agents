@@ -1,15 +1,25 @@
 {
   "manifest_version": 2,
-  "name": "CleanStream Browse Guard (Experimental)",
-  "version": "0.1.0",
-  "description": "Best-effort mute/pause guard for browser validation. Not a production audio guarantee.",
+  "name": "CleanStream Native Caption Bridge",
+  "version": "0.2.0",
+  "description": "Captures YouTube browser-session captions and passes them to the CleanStream watch player.",
   "browser_specific_settings": {
     "gecko": { "id": "youtube-guard@cleanstream.local", "strict_min_version": "128.0" }
   },
-  "content_scripts": [{
-    "matches": ["*://youtube.com/*", "*://*.youtube.com/*", "*://youtu.be/*"],
-    "js": ["guard.js"],
-    "run_at": "document_start",
-    "all_frames": false
-  }]
+  "permissions": ["storage"],
+  "web_accessible_resources": ["page-captions.js"],
+  "content_scripts": [
+    {
+      "matches": ["*://youtube.com/*", "*://*.youtube.com/*", "*://youtu.be/*"],
+      "js": ["guard.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://stream-clean.base44.app/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
 }
