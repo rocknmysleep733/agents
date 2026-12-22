@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const CLEANSTREAM_WATCH = "https://stream-clean.base44.app/watch/";
+
   const mute = (root = document) => {
     try {
       root.querySelectorAll?.("video,audio").forEach(media => {
@@ -14,8 +16,6 @@
     } catch (_) {}
   };
 
-  // GeckoView may suppress JavaScript alert dialogs unless a native prompt
-  // delegate is installed. Use an in-page notice so a blocked tap is visible.
   const showNotice = message => {
     let notice = document.getElementById("cleanstream-handoff-notice");
     if (!notice) {
@@ -50,49 +50,72 @@
     return event.target instanceof Element ? event.target : event.target?.parentElement || null;
   };
 
-  const getVideoUrl = element => {
+  const videoIdFromUrl = url => {
+    if (!url) return null;
+    let id = null;
+    if (url.hostname === "youtu.be") {
+      id = url.pathname.split("/").filter(Boolean)[0];
+    } else if (url.pathname === "/watch") {
+      id = url.searchParams.get("v");
+    } else if (/^\/(shorts|live|embed)\//.test(url.pathname)) {
+      id = url.pathname.split("/")[2];
+    }
+    return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+  };
+
+  const getVideoId = element => {
     let current = element;
-    for (let depth = 0; current && depth < 10; depth++, current = current.parentElement) {
-      const link = current.matches?.("a[href]") ? current : current.querySelector?.("a[href]");
-      if (link?.href) {
+    for (let depth = 0; current && depth < 12; depth++, current = current.parentElement) {
+      const candidates = [];
+      if (current.matches?.("a[href]")) candidates.push(current);
+      current.querySelectorAll?.("a[href]").forEach(link => candidates.push(link));
+      for (const link of candidates) {
         try {
           const url = new URL(link.href, location.href);
-          const isYouTube = url.hostname === "youtube.com" ||
-            url.hostname.endsWith(".youtube.com") || url.hostname === "youtu.be";
-          const isVideo = url.pathname === "/watch" || url.pathname.startsWith("/shorts/") ||
-            url.hostname === "youtu.be";
-          if (isYouTube && isVideo && (url.searchParams.has("v") || url.hostname === "youtu.be" || url.pathname.startsWith("/shorts/"))) {
-            return url;
+          if (
+            url.hostname === "youtube.com" ||
+            url.hostname.endsWith(".youtube.com") ||
+            url.hostname === "youtu.be"
+          ) {
+            const id = videoIdFromUrl(url);
+            if (id) return id;
           }
         } catch (_) {}
       }
 
-      const id = current.getAttribute?.("data-video-id") ||
+      const dataId = current.getAttribute?.("data-video-id") ||
         current.getAttribute?.("data-videoid");
-      if (id && /^[a-zA-Z0-9_-]{11}$/.test(id)) {
-        return new URL("/watch?v=" + id, "https://m.youtube.com");
-      }
+      if (dataId && /^[a-zA-Z0-9_-]{11}$/.test(dataId)) return dataId;
     }
     return null;
   };
 
-  const blockVideoSelection = event => {
-    const element = getElement(event);
-    if (!element) return;
-    const url = getVideoUrl(element);
-    if (!url) return;
+  let handingOff = false;
+  const handoff = event => {
+    if (handingOff) return;
+    const videoId = getVideoId(getElement(event));
+    if (!videoId) return;
 
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation?.();
-    showNotice("CleanStream caught this video selection. Player handoff is the next integration step. No YouTube video audio will play in this test build.");
+    handingOff = true;
+
+    // Keep the YouTube source silent while navigation leaves the page.
     mute();
+    showNotice("Opening this video in CleanStream…");
+
+    const destination = CLEANSTREAM_WATCH + encodeURIComponent(videoId);
+    try {
+      location.assign(destination);
+    } catch (_) {
+      handingOff = false;
+      showNotice("CleanStream could not open this video. YouTube playback remains blocked.");
+    }
   };
 
-  // Cover mouse, touch and pointer-driven navigation used by YouTube's mobile UI.
-  document.addEventListener("click", blockVideoSelection, true);
-  document.addEventListener("pointerup", blockVideoSelection, true);
-  document.addEventListener("touchend", blockVideoSelection, { capture: true, passive: false });
+  // Capture the click before YouTube's own SPA navigation handler.
+  document.addEventListener("click", handoff, true);
 
   const stopMedia = event => {
     if (event.target instanceof HTMLMediaElement) {
