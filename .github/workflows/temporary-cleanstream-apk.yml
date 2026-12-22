@@ -23,12 +23,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK 36
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
+      - name: Locate and install Android SDK 36
         run: |
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --licenses <<< "y"
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          echo "Android SDK directories:"
+          ls -la /usr/local/lib/android/sdk /opt/android-sdk "$ANDROID_HOME" 2>/dev/null || true
+          SDKMANAGER="$(find /usr/local/lib/android/sdk /opt/android-sdk /opt/hostedtoolcache -type f -name sdkmanager 2>/dev/null | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then echo "sdkmanager not found on runner"; exit 1; fi
+          echo "Using $SDKMANAGER"
+          export ANDROID_HOME="$(dirname "$(dirname "$(dirname "$(dirname "$SDKMANAGER")")")")"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
