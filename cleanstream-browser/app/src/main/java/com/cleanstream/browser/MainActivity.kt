@@ -119,15 +119,24 @@ class MainActivity : ComponentActivity() {
             "resource://android/assets/youtube-guard/",
             "youtube-guard@cleanstream.local"
         ).accept(
-            { extension: WebExtension ->
-                android.util.Log.i("CleanStreamBrowser", "Guard installed: ${extension.id}")
-                runOnUiThread {
-                    title.text = "Experimental guard installed. Testing YouTube…"
-                    session.loadUri(HOME)
+            { extension: WebExtension? ->
+                if (extension == null) {
+                    runOnUiThread {
+                        title.text = "WARNING: guard unavailable. Do not play videos."
+                        session.loadUri(HOME)
+                    }
+                } else {
+                    android.util.Log.i("CleanStreamBrowser", "Guard installed: ${extension.id}")
+                    runOnUiThread {
+                        title.text = "Experimental guard installed. Testing YouTube…"
+                        session.loadUri(HOME)
+                    }
                 }
             },
-            { error: Throwable ->
-                android.util.Log.e("CleanStreamBrowser", "Guard install failed", error)
+            { error: Throwable? ->
+                if (error != null) {
+                    android.util.Log.e("CleanStreamBrowser", "Guard install failed", error)
+                }
                 runOnUiThread {
                     title.text = "WARNING: guard failed. Do not play videos."
                     session.loadUri(HOME)
