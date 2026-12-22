@@ -1,4 +1,4 @@
-name: Temporary CleanStream Browser APK build
+name: Temporary CleanStream Browser APK build (handoff)
 
 on:
   push:
