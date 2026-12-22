@@ -12,6 +12,8 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -29,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.rgb(15, 15, 15)
         window.navigationBarColor = Color.rgb(15, 15, 15)
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -95,6 +97,17 @@ class MainActivity : ComponentActivity() {
         root.addView(progress, LinearLayout.LayoutParams(-1, 3))
         root.addView(title)
         root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+        // Android 15+ enforces edge-to-edge for modern target SDKs. Apply the
+        // system-bar and display-cutout insets to the native root so neither
+        // the toolbar nor YouTube's bottom navigation sits under system UI.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(root)
         setContentView(root)
 
         runtime = GeckoRuntime.create(this)
