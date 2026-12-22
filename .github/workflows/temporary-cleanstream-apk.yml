@@ -1,4 +1,4 @@
-name: Temporary CleanStream Browser APK build retry
+name: Temporary CleanStream Browser APK build ARM64
 
 on:
   push:
