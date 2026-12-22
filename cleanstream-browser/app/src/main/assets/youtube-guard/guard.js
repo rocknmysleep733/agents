@@ -63,10 +63,10 @@
       if (element.matches?.("a[href]")) {
         let url;
         try { url = new URL(element.href, location.href); } catch (_) { continue; }
-        if (!/(^|\\.)youtube\\.com$/.test(url.hostname) && url.hostname !== "youtu.be") continue;
+        if (!/(^|\.)youtube\.com$/.test(url.hostname) && url.hostname !== "youtu.be") continue;
         const isVideoRoute =
           url.pathname === "/watch" ||
-          /^\\/(shorts|live)\\/[A-Za-z0-9_-]{11}\\/?$/.test(url.pathname);
+          /^\/(shorts|live)\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname);
         if (!isVideoRoute) continue;
         const id = videoIdFromUrl(url.href);
         if (id) return { id, anchor: element };
