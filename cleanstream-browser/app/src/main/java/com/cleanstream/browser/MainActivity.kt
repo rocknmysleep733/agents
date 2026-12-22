@@ -32,46 +32,66 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = Color.rgb(15, 15, 15)
         window.navigationBarColor = Color.rgb(15, 15, 15)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+            show(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
+                androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 15, 15))
         }
-        val bar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 2, 8, 2)
-            minimumHeight = dp(44)
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(25, 25, 25))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val brandRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(38)
         }
         val brand = TextView(this).apply {
             text = "StreamClean"
-            textSize = 13f
+            textSize = 16f
             maxLines = 1
-            setSingleLine(true)
             includeFontPadding = false
             setTextColor(Color.WHITE)
-            setPadding(4, 4, 4, 4)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        back = button("‹") { if (canBack) session.goBack() }
-        val forward = button("›") { session.goForward() }
-        val reload = button("↻") { session.reload() }
-        val home = button("⌂") { session.loadUri(HOME) }
-        val settings = button("⚙") { session.loadUri(SETTINGS) }
-        bar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(back); bar.addView(forward); bar.addView(reload); bar.addView(home); bar.addView(settings)
+        val settings = button("Settings") { session.loadUri(SETTINGS) }
+        brandRow.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        brandRow.addView(settings)
+
+        val navRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+            minimumHeight = dp(44)
+        }
+        back = button("‹  Back") { if (canBack) session.goBack() }
+        val forward = button("Forward  ›") { session.goForward() }
+        val reload = button("↻  Reload") { session.reload() }
+        val home = button("⌂  YouTube") { session.loadUri(HOME) }
+        navRow.addView(back, LinearLayout.LayoutParams(0, dp(44), 1f))
+        navRow.addView(forward, LinearLayout.LayoutParams(0, dp(44), 1f))
+        navRow.addView(reload, LinearLayout.LayoutParams(0, dp(44), 1f))
+        navRow.addView(home, LinearLayout.LayoutParams(0, dp(44), 1f))
+        toolbar.addView(brandRow)
+        toolbar.addView(navRow)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
         }
         title = TextView(this).apply {
             text = "Starting YouTube…"
-            textSize = 10f
+            textSize = 11f
             setTextColor(Color.LTGRAY)
-            setPadding(8, 2, 8, 2)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             maxLines = 1
             setSingleLine(true)
         }
         val view = GeckoView(this)
-        root.addView(bar)
+        root.addView(toolbar)
         root.addView(progress, LinearLayout.LayoutParams(-1, 3))
         root.addView(title)
         root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -155,16 +175,18 @@ class MainActivity : ComponentActivity() {
     private fun button(label: String, action: () -> Unit) =
         Button(this).apply {
             text = label
-            textSize = 18f
+            textSize = 12f
             isAllCaps = false
             minWidth = 0
-            minimumWidth = dp(36)
+            minimumWidth = dp(48)
             minHeight = 0
-            minimumHeight = dp(40)
+            minimumHeight = dp(44)
             setPadding(dp(3), 0, dp(3), 0)
             includeFontPadding = false
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48, 48, 48)))
+            contentDescription = label
             setOnClickListener { action() }
         }
 
