@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         }
         val view = GeckoView(this)
         val warning = TextView(this).apply {
-            text = "BROWSER TEST ONLY • VIDEO PLAYBACK DISABLED"
+            text = "YOUTUBE BROWSING • CLEANSTREAM PLAYER HANDOFF TEST"
             gravity = Gravity.CENTER
             textSize = 10f
             setTextColor(Color.rgb(255, 190, 80))
@@ -179,7 +179,7 @@ class MainActivity : ComponentActivity() {
         private val DOMAINS = setOf(
             "youtube.com", "youtu.be", "youtube-nocookie.com", "ytimg.com",
             "ggpht.com", "google.com", "gstatic.com", "googleusercontent.com",
-            "googleapis.com", "googlevideo.com"
+            "googleapis.com", "googlevideo.com", "base44.app", "base44.com"
         )
     }
 }
