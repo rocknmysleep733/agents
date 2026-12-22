@@ -30,20 +30,26 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = Color.rgb(15, 15, 15)
+        window.navigationBarColor = Color.rgb(15, 15, 15)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 15, 15))
         }
         val bar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(10, 4, 10, 4)
+            setPadding(8, 2, 8, 2)
+            minimumHeight = dp(44)
             setBackgroundColor(Color.rgb(25, 25, 25))
         }
         val brand = TextView(this).apply {
-            text = "STREAMCLEAN"
-            textSize = 15f
+            text = "StreamClean"
+            textSize = 13f
+            maxLines = 1
+            setSingleLine(true)
+            includeFontPadding = false
             setTextColor(Color.WHITE)
-            setPadding(8, 12, 8, 12)
+            setPadding(4, 4, 4, 4)
         }
         back = button("‹") { if (canBack) session.goBack() }
         val forward = button("›") { session.goForward() }
@@ -57,25 +63,17 @@ class MainActivity : ComponentActivity() {
         }
         title = TextView(this).apply {
             text = "Starting YouTube…"
-            textSize = 11f
+            textSize = 10f
             setTextColor(Color.LTGRAY)
-            setPadding(10, 5, 10, 5)
+            setPadding(8, 2, 8, 2)
             maxLines = 1
+            setSingleLine(true)
         }
         val view = GeckoView(this)
-        val warning = TextView(this).apply {
-            text = "YOUTUBE BROWSING • STREAMCLEAN PLAYER HANDOFF TEST"
-            gravity = Gravity.CENTER
-            textSize = 10f
-            setTextColor(Color.rgb(255, 190, 80))
-            setPadding(6, 10, 6, 10)
-            setBackgroundColor(Color.rgb(30, 25, 15))
-        }
         root.addView(bar)
         root.addView(progress, LinearLayout.LayoutParams(-1, 3))
         root.addView(title)
         root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(warning)
         setContentView(root)
 
         runtime = GeckoRuntime.create(this)
@@ -135,7 +133,7 @@ class MainActivity : ComponentActivity() {
             },
             { error: Throwable? ->
                 if (error != null) {
-                    android.util.Log.e("CleanStreamBrowser", "Guard install failed", error)
+                    android.util.Log.e("StreamCleanBrowser", "Guard install failed", error)
                 }
                 runOnUiThread {
                     title.text = "WARNING: guard failed. Do not play videos."
@@ -150,12 +148,20 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun button(label: String, action: () -> Unit) =
         Button(this).apply {
             text = label
-            textSize = 20f
+            textSize = 18f
             isAllCaps = false
-            minWidth = 42
+            minWidth = 0
+            minimumWidth = dp(36)
+            minHeight = 0
+            minimumHeight = dp(40)
+            setPadding(dp(3), 0, dp(3), 0)
+            includeFontPadding = false
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.TRANSPARENT)
             setOnClickListener { action() }
