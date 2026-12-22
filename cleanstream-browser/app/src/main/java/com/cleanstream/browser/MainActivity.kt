@@ -55,8 +55,9 @@ class MainActivity : ComponentActivity() {
         val forward = button("›") { session.goForward() }
         val reload = button("↻") { session.reload() }
         val home = button("⌂") { session.loadUri(HOME) }
+        val settings = button("⚙") { session.loadUri(SETTINGS) }
         bar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(back); bar.addView(forward); bar.addView(reload); bar.addView(home)
+        bar.addView(back); bar.addView(forward); bar.addView(reload); bar.addView(home); bar.addView(settings)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
@@ -182,6 +183,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val HOME = "https://m.youtube.com/"
+        private const val SETTINGS = "https://stream-clean.base44.app/blocklist"
         private val DOMAINS = setOf(
             "youtube.com", "youtu.be", "youtube-nocookie.com", "ytimg.com",
             "ggpht.com", "google.com", "gstatic.com", "googleusercontent.com",
