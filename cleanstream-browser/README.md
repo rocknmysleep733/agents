@@ -1,6 +1,6 @@
 # CleanStream Browser APK proof of concept
 
-This is a separate native Android project. It does not modify the CleanStream Base44 app's authentication or backend.
+This is a separate native Android project. It does not modify the CleanStream Base44 app's authentication or backend. The handoff test uses package ID `com.cleanstream.browser.handoff` and is installed alongside the earlier `CleanStream Browser` proof of concept, so the earlier app and its sign-in data remain untouched.
 
 It embeds Mozilla GeckoView and opens the real YouTube mobile website. Google/YouTube sign-in has been confirmed working on the test device.
 
