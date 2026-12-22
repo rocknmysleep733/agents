@@ -1,4 +1,4 @@
-name: Temporary CleanStream Browser APK build ARM64
+name: Temporary CleanStream Browser APK build compatible GeckoView
 
 on:
   push:
