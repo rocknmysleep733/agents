@@ -57,11 +57,11 @@
   function getVideoId(element) {
     let current = element;
     for (let depth = 0; current && depth < 12; depth++, current = current.parentElement) {
-      const links = [];
-      if (current.matches?.("a[href]")) links.push(current);
-      current.querySelectorAll?.("a[href]").forEach(link => links.push(link));
-      for (const link of links) {
-        const id = videoIdFromUrl(link.href);
+      // Only inspect links on the actual event path. Searching every
+      // descendant of an ancestor can mistake an unrelated YouTube search
+      // control for a nearby video card and hijack the search tap.
+      if (current.matches?.("a[href]")) {
+        const id = videoIdFromUrl(current.href);
         if (id) return id;
       }
       const dataId = current.getAttribute?.("data-video-id") || current.getAttribute?.("data-videoid");
