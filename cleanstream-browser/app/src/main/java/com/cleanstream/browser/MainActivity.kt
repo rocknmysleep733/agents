@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.view.WindowCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -28,7 +29,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var title: TextView
     private lateinit var progress: ProgressBar
     private lateinit var back: Button
+    private lateinit var root: LinearLayout
+    private lateinit var toolbar: LinearLayout
     private var canBack = false
+    private var isWebFullscreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,11 +45,11 @@ class MainActivity : ComponentActivity() {
             show(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
                 androidx.core.view.WindowInsetsCompat.Type.navigationBars())
         }
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(15, 15, 15))
         }
-        val toolbar = LinearLayout(this).apply {
+        toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(25, 25, 25))
             setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -113,7 +117,11 @@ class MainActivity : ComponentActivity() {
             val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            if (isWebFullscreen) {
+                view.setPadding(0, 0, 0, 0)
+            } else {
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            }
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(root)
@@ -122,6 +130,27 @@ class MainActivity : ComponentActivity() {
         runtime = GeckoRuntime.create(this)
         session = GeckoSession()
         session.open(runtime)
+        // GeckoView reports web fullscreen requests to the host app. The host
+        // must hide its own browser chrome and Android system bars; otherwise
+        // the page's fullscreen element is clipped to the browser viewport.
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                isWebFullscreen = fullScreen
+                toolbar.visibility = if (fullScreen) View.GONE else View.VISIBLE
+                progress.visibility = if (fullScreen) View.GONE else View.GONE
+                title.visibility = if (fullScreen) View.GONE else View.VISIBLE
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (fullScreen) {
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                    root.setPadding(0, 0, 0, 0)
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                    ViewCompat.requestApplyInsets(root)
+                }
+            }
+        }
         // YouTube's iframe autoplay request is handled by GeckoView, not by
         // playerVars alone. Grant autoplay only for the allowlisted browser
         // session domains. CleanPlayer still verifies mute before playVideo().
@@ -207,7 +236,13 @@ class MainActivity : ComponentActivity() {
         )
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (canBack) session.goBack() else finish()
+                if (isWebFullscreen) {
+                    session.exitFullScreen()
+                } else if (canBack) {
+                    session.goBack()
+                } else {
+                    finish()
+                }
             }
         })
     }
