@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
                 isWebFullscreen = fullScreen
                 toolbar.visibility = if (fullScreen) View.GONE else View.VISIBLE
-                progress.visibility = if (fullScreen) View.GONE else View.GONE
+                if (fullScreen) progress.visibility = View.GONE
                 title.visibility = if (fullScreen) View.GONE else View.VISIBLE
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
                 controller.systemBarsBehavior =
